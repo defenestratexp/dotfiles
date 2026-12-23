@@ -1,5 +1,5 @@
-# bashrc - Main bash configuration
-# This file bootstraps the shell by sourcing modular configuration files
+# bashrc - bash entry point
+# Sets PATH and the prompt, then loads the shared bash_* modules.
 
 # If not running interactively, don't do anything
 [[ $- != *i* ]] && return
@@ -8,85 +8,88 @@
 ### CORE PATH ###
 #################
 
-# Deliberately absolute: a reset, so re-sourcing bashrc cannot grow PATH.
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin:$HOME/bin
-
-# Add Homebrew to PATH (macOS)
-if [ -d "/opt/homebrew/bin" ]; then
-    export PATH="/opt/homebrew/bin:$PATH"
+# Rebuilt from scratch each time, so re-sourcing bashrc cannot grow PATH.
+if [ -x /usr/libexec/path_helper ]; then
+    # macOS: the system list from /etc/paths and /etc/paths.d (which is where
+    # installers such as MacTeX, Wireshark or the AWS CLI add themselves)
+    PATH=""
+    eval "$(/usr/libexec/path_helper -s)"
+else
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
 fi
+[ -d "$HOME/bin" ] && PATH="$PATH:$HOME/bin"
 
-# Add ~/.local/bin to PATH, ahead of /usr/local/bin: user-installed tools
-# should win over any system copy.
-if [ -d "$HOME/.local/bin" ]; then
-    export PATH="$HOME/.local/bin:$PATH"
-fi
+# Homebrew: /opt/homebrew on Apple Silicon, /usr/local on Intel Macs,
+# /home/linuxbrew/.linuxbrew on Linux. shellenv also sets MANPATH/INFOPATH.
+for _brew in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+    if [ -x "$_brew" ]; then
+        eval "$("$_brew" shellenv bash 2>/dev/null || "$_brew" shellenv)"   # older brew: no shell arg
+        break
+    fi
+done
+unset _brew
+
+# ~/.local/bin goes first: user-installed tools win over system copies.
+[ -d "$HOME/.local/bin" ] && PATH="$HOME/.local/bin:$PATH"
+export PATH
 
 ##############
 ### PROMPT ###
 ##############
 
 # Green user@host, blue DIR, white command
-export PS1="\[\e[0;32m\][\u@\h] \[\e[0;34m\]DIR: \W\[\e[00m\] $: "
+PS1="\[\e[0;32m\][\u@\h] \[\e[0;34m\]DIR: \W\[\e[00m\] $: "
+
+if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
+    echo "bashrc: this is bash $BASH_VERSION; these dotfiles expect bash 4+." >&2
+    echo "        On macOS use zsh, or: brew install bash" >&2
+fi
 
 ###########################
 ### SOURCE CONFIG FILES ###
 ###########################
 
-# Location of the bash/ modules. Defaults to the directory this file really
-# lives in (so a ~/.bashrc symlink into a clone "just works"); override by
-# exporting DOTFILES_BASH before this file is read.
+# Location of the shared modules: the directory this file really lives in,
+# following symlinks without `readlink -f` (missing before macOS 12.3).
+# Override by exporting DOTFILES_BASH before this file is read.
 if [ -z "$DOTFILES_BASH" ]; then
-    DOTFILES_BASH="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")" && pwd)"
+    _f="${BASH_SOURCE[0]}"
+    while [ -L "$_f" ]; do
+        _l="$(readlink "$_f")"
+        case "$_l" in /*) _f="$_l" ;; *) _f="$(dirname "$_f")/$_l" ;; esac
+    done
+    DOTFILES_BASH="$(cd "$(dirname "$_f")" && pwd)"
+    unset _f _l
 fi
-SYSCONFIGS="$DOTFILES_BASH"
 
-# Source files in order (colors first so other scripts can use them)
-# Files that don't exist are silently skipped
-_source_if_exists() {
-    [[ -f "$1" ]] && source "$1"
-}
-
-# Core utilities (order matters)
-_source_if_exists "$SYSCONFIGS/bash_colors"      # Color variables and logging
-_source_if_exists "$SYSCONFIGS/bash_aliases"     # Common aliases
-_source_if_exists "$SYSCONFIGS/bash_functions"   # General utility functions
-_source_if_exists "$SYSCONFIGS/bash_system"      # System inspection functions
-_source_if_exists "$SYSCONFIGS/bash_security"    # Password/hash generation
-
-# Tool-specific
-_source_if_exists "$SYSCONFIGS/bash_docker"      # Docker utilities
-_source_if_exists "$SYSCONFIGS/bash_git"         # Git shortcuts
-
-# Environment-specific
-_source_if_exists "$SYSCONFIGS/bash_languages"   # Language configs (Ruby, Python, Go, etc.)
-_source_if_exists "$SYSCONFIGS/bash_utilities"   # Tool configs (Alacritty, Neovim, etc.)
-_source_if_exists "$SYSCONFIGS/bash_pipeline"    # CI/CD aliases
-
-# Cleanup helper function
-unset -f _source_if_exists
+# Colors first so the other modules can log. Missing files are skipped.
+for _mod in colors aliases functions system security docker git k8s languages utilities pipeline; do
+    [ -f "$DOTFILES_BASH/bash_$_mod" ] && . "$DOTFILES_BASH/bash_$_mod"
+done
+unset _mod
 
 #####################
 ### LOCAL CONFIGS ###
 #####################
 
 # Keychain (SSH agent)
-if [ -f "$HOME/.mykeychain" ]; then
-    source "$HOME/.mykeychain"
-fi
-
-###############
-### EXPORTS ###
-###############
-
-# AWS ECR registry - set the real value in ~/.bashrc.local, e.g.:
-# export ECR_REGISTRY="123456789012.dkr.ecr.us-west-2.amazonaws.com"
+[ -f "$HOME/.mykeychain" ] && . "$HOME/.mykeychain"
 
 ###################
 ### COMPLETIONS ###
 ###################
 
-# Terraform
+# bash-completion, if installed (distro package or Homebrew's bash-completion@2)
+if ! shopt -oq posix && [ -z "$BASH_COMPLETION_VERSINFO" ]; then
+    for _bc in /usr/share/bash-completion/bash_completion \
+               /etc/bash_completion \
+               "${HOMEBREW_PREFIX:-/nonexistent}/etc/profile.d/bash_completion.sh"; do
+        if [ -r "$_bc" ]; then . "$_bc"; break; fi
+    done
+    unset _bc
+fi
+
+# Terraform. complete -C needs the binary's real path, not its name.
 if command -v terraform >/dev/null 2>&1; then
     complete -C "$(command -v terraform)" terraform
 fi
@@ -95,14 +98,6 @@ fi
 if command -v direnv >/dev/null 2>&1; then
     eval "$(direnv hook bash)"
 fi
-
-################
-### LISTINGS ###
-################
-
-alias ll='ls -alF'
-alias la='ls -A'
-alias l='ls -CF'
 
 #####################
 ### MACHINE-LOCAL ###

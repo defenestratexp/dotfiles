@@ -13,12 +13,18 @@ if [ -d "$HOME/.rbenv/shims" ]; then
     export PATH="$PATH:$HOME/.rbenv/shims"
 fi
 
-if [ ! -f "$HOME/.gemrc" ]; then
-    echo "gem: --no-document" > ~/.gemrc
+# Skip gem docs, but only on machines that have Ruby at all
+if command -v gem >/dev/null 2>&1 && [ ! -f "$HOME/.gemrc" ]; then
+    echo "gem: --no-document" > "$HOME/.gemrc"
 fi
 
+# rbenv's shell hooks exist for bash and zsh (fish has its own config)
 if command -v rbenv >/dev/null 2>&1; then
-    eval "$(rbenv init - "${ZSH_VERSION:+zsh}")"
+    if [ -n "$ZSH_VERSION" ]; then
+        eval "$(rbenv init - zsh)"
+    elif [ -n "$BASH_VERSION" ]; then
+        eval "$(rbenv init - bash)"
+    fi
 fi
 
 #########################
@@ -29,10 +35,11 @@ if [ -d "$HOME/.virtualenvs" ]; then
     export WORKON_HOME="$HOME/.virtualenvs"
     export PROJECT_HOME="${PROJECT_HOME:-$HOME/projects}"
     # Wherever pip put it: /usr/local/bin on Linux, Homebrew's prefix on macOS
+    # virtualenvwrapper supports bash and zsh only.
     _vew="$(command -v virtualenvwrapper.sh 2>/dev/null)"
-    if [ -n "$_vew" ]; then
+    if [ -n "$_vew" ] && { [ -n "$BASH_VERSION" ] || [ -n "$ZSH_VERSION" ]; }; then
         export VIRTUALENVWRAPPER_PYTHON="${VIRTUALENVWRAPPER_PYTHON:-$(command -v python3)}"
-        source "$_vew" 2>/dev/null
+        . "$_vew" 2>/dev/null
     fi
     unset _vew
 fi
@@ -55,7 +62,7 @@ fi
 
 # (Alacritty completions are handled in bash_utilities)
 if [ -d "$HOME/.cargo" ]; then
-    source "$HOME/.cargo/env" 2>/dev/null
+    . "$HOME/.cargo/env" 2>/dev/null
 fi
 
 # ~/.local/bin is put on PATH (ahead of /usr/local/bin) by bashrc/zshrc.

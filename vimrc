@@ -22,14 +22,14 @@ Plugin 'VundleVim/Vundle.vim'
 Plugin 'ctrlpvim/ctrlp.vim'
 
 " NERDTree
-Plugin 'scrooloose/nerdtree'
+Plugin 'preservim/nerdtree'
 Plugin 'jistr/vim-nerdtree-tabs'
 
 " Vimairline status bar
 Plugin 'vim-airline/vim-airline'
 
 "Syntastic syntax checker
-Plugin 'scrooloose/syntastic'
+Plugin 'vim-syntastic/syntastic'
 
 "Shellcheck
 Plugin 'koalaman/shellcheck'
@@ -38,7 +38,7 @@ Plugin 'koalaman/shellcheck'
 Plugin 'tpope/vim-surround'
 
 " autocompletion tool
-Plugin 'ajh17/vimcompletesme'
+Plugin 'vim-scripts/VimCompletesMe'
 
 " Hashicorp Formatting
 Plugin 'fatih/vim-hclfmt'
@@ -56,13 +56,13 @@ Plugin 'tmhedberg/SimpylFold'
 Plugin 'defenestratexp/vim-terraform'
 
 " Powerline status bar
-Plugin 'Lokaltog/powerline', {'rtp': 'powerline/bindings/vim/'}
+Plugin 'powerline/powerline', {'rtp': 'powerline/bindings/vim/'}
 
 " Color solarization: 
 Plugin 'altercation/vim-colors-solarized'
 
 " Puppet syntax
-Plugin 'ajf/puppet-vim'
+Plugin 'rodjek/vim-puppet'
 
 " All of your Plugins must be added before the following line
 " Color scheme (xoria256 by Dmitriy Y. Zotikov)

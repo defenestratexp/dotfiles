@@ -12,12 +12,18 @@
 ### CORE PATH ###
 #################
 
-# Homebrew first (Apple Silicon, then Intel). shellenv also sets MANPATH etc.
-if [[ -x /opt/homebrew/bin/brew ]]; then
-    eval "$(/opt/homebrew/bin/brew shellenv)"
-elif [[ -x /usr/local/bin/brew ]]; then
-    eval "$(/usr/local/bin/brew shellenv)"
-fi
+# macOS's /etc/zprofile has already run path_helper (/etc/paths and
+# /etc/paths.d) for login shells, so PATH starts from the system list.
+#
+# Homebrew: /opt/homebrew on Apple Silicon, /usr/local on Intel Macs,
+# /home/linuxbrew/.linuxbrew on Linux. shellenv also sets MANPATH etc.
+for _brew in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+    if [[ -x $_brew ]]; then
+        eval "$("$_brew" shellenv zsh 2>/dev/null || "$_brew" shellenv)"
+        break
+    fi
+done
+unset _brew
 
 # path is tied to PATH; -U drops duplicates, so re-sourcing doesn't grow it
 typeset -U path
@@ -77,7 +83,7 @@ if [[ -z "$DOTFILES_BASH" ]]; then
     DOTFILES_BASH="${${(%):-%x}:A:h:h}/bash"
 fi
 
-for _mod in colors aliases functions system security docker git languages utilities pipeline; do
+for _mod in colors aliases functions system security docker git k8s languages utilities pipeline; do
     [[ -f "$DOTFILES_BASH/bash_$_mod" ]] && emulate sh -c "source '$DOTFILES_BASH/bash_$_mod'"
 done
 unset _mod

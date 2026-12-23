@@ -1,8 +1,10 @@
 # bash_colors - Color variables and logging functions
+# Like every bash_* module, this is plain POSIX sh: bash, zsh and the sh
+# family (ash, dash, ksh) all load it. Keep bash-only syntax out.
 # Source this first so other scripts can use colors
 
 # Only set colors if terminal supports it
-if [[ -t 1 ]] && [[ $(tput colors 2>/dev/null) -ge 8 ]]; then
+if [ -t 1 ] && [ "$(tput colors 2>/dev/null || echo 0)" -ge 8 ] 2>/dev/null; then
     # Basic colors
     export COLOR_RED='\033[0;31m'
     export COLOR_GREEN='\033[0;32m'
@@ -38,24 +40,24 @@ fi
 
 # Logging functions
 log_info() {
-    echo -e "${COLOR_BLUE}[INFO]${COLOR_NC} $*"
+    printf '%b\n' "${COLOR_BLUE}[INFO]${COLOR_NC} $*"
 }
 
 log_warn() {
-    echo -e "${COLOR_YELLOW}[WARN]${COLOR_NC} $*"
+    printf '%b\n' "${COLOR_YELLOW}[WARN]${COLOR_NC} $*"
 }
 
 log_error() {
-    echo -e "${COLOR_RED}[ERROR]${COLOR_NC} $*" >&2
+    printf '%b\n' "${COLOR_RED}[ERROR]${COLOR_NC} $*" >&2
 }
 
 log_success() {
-    echo -e "${COLOR_GREEN}[OK]${COLOR_NC} $*"
+    printf '%b\n' "${COLOR_GREEN}[OK]${COLOR_NC} $*"
 }
 
 log_debug() {
-    if [[ -n "$DEBUG" ]]; then
-        echo -e "${COLOR_PURPLE}[DEBUG]${COLOR_NC} $*"
+    if [ -n "$DEBUG" ]; then
+        printf '%b\n' "${COLOR_PURPLE}[DEBUG]${COLOR_NC} $*"
     fi
 }
 
@@ -70,7 +72,7 @@ confirm() {
 
 # Print a header/separator
 log_header() {
-    echo -e "${COLOR_BOLD_BLUE}=== $* ===${COLOR_NC}"
+    printf '%b\n' "${COLOR_BOLD_BLUE}=== $* ===${COLOR_NC}"
 }
 
 # Print colored text without prefix
@@ -78,12 +80,12 @@ cecho() {
     local color="$1"
     shift
     case "$color" in
-        red)    echo -e "${COLOR_RED}$*${COLOR_NC}" ;;
-        green)  echo -e "${COLOR_GREEN}$*${COLOR_NC}" ;;
-        yellow) echo -e "${COLOR_YELLOW}$*${COLOR_NC}" ;;
-        blue)   echo -e "${COLOR_BLUE}$*${COLOR_NC}" ;;
-        purple) echo -e "${COLOR_PURPLE}$*${COLOR_NC}" ;;
-        cyan)   echo -e "${COLOR_CYAN}$*${COLOR_NC}" ;;
-        *)      echo -e "$color $*" ;;
+        red)    printf '%b\n' "${COLOR_RED}$*${COLOR_NC}" ;;
+        green)  printf '%b\n' "${COLOR_GREEN}$*${COLOR_NC}" ;;
+        yellow) printf '%b\n' "${COLOR_YELLOW}$*${COLOR_NC}" ;;
+        blue)   printf '%b\n' "${COLOR_BLUE}$*${COLOR_NC}" ;;
+        purple) printf '%b\n' "${COLOR_PURPLE}$*${COLOR_NC}" ;;
+        cyan)   printf '%b\n' "${COLOR_CYAN}$*${COLOR_NC}" ;;
+        *)      printf '%b\n' "$color $*" ;;
     esac
 }

@@ -14,12 +14,19 @@ alias lg="ls -l | grep -v grep | grep -i -e VSZ -e"
 # Search history
 if [ -n "$ZSH_VERSION" ]; then
     alias hg="history 1 | grep"
-else
+elif [ -n "$BASH_VERSION" ]; then
     alias hg="history | grep"
+else
+    alias hg="fc -l 1 | grep"
 fi
 
 # df with human readable sizes
 alias df="df -h"
+
+# Listings
+alias ll='ls -alF'
+alias la='ls -A'
+alias l='ls -CF'
 
 # Back to previous directory
 alias back='cd "$OLDPWD"'
@@ -78,9 +85,11 @@ gimmeahash() {
 
 # Reload the shell config
 if [ -n "$ZSH_VERSION" ]; then
-    alias reload="source ~/.zshrc"
+    alias reload=". \"\${ZDOTDIR:-\$HOME}/.zshrc\""
+elif [ -n "$BASH_VERSION" ]; then
+    alias reload=". ~/.bashrc"
 else
-    alias reload="source ~/.bashrc"
+    alias reload=". \"\$ENV\""
 fi
 
 # Show PATH entries one per line

@@ -77,7 +77,7 @@ sysinfo() {
 kp() {
     local process="$1"
 
-    if [[ -z "$process" ]]; then
+    if [ -z "$process" ]; then
         echo "Usage: kp <process_name>"
         return 1
     fi
@@ -92,7 +92,7 @@ kp() {
         return 1
     fi
 
-    if [[ -z "$pids" ]]; then
+    if [ -z "$pids" ]; then
         log_warn "No process found matching '$process'"
         return 1
     fi
@@ -130,7 +130,7 @@ installed() {
         # Fallback: check if command exists
         if command -v "$package" >/dev/null 2>&1; then
             log_success "$package is available"
-            which "$package"
+            command -v "$package"
         else
             log_warn "Could not find $package"
             return 1

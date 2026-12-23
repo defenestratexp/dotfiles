@@ -7,9 +7,13 @@ infrastructure work: Terraform, Ansible, Kubernetes, shell and Python.
 ## Layout
 
 ```
-bash/bashrc         entry point: PATH, prompt, loads the modules, then ~/.bashrc.local
+install.sh          sets it all up for your shell(s); see below
+bash/bashrc         bash entry point: PATH, prompt, loads the modules, then ~/.bashrc.local
 bash/bash_*         aliases, functions, git/docker/system/security helpers, language setup
-zsh/zshrc           zsh entry point (macOS): Homebrew, history, completion, then the same bash_* modules
+                    (plain POSIX sh, shared by bash, zsh and the sh family)
+zsh/zshrc           zsh entry point (the macOS default): Homebrew, history, completion, then bash_*
+sh/shrc             ash (BusyBox/Alpine), dash, ksh and mksh: PATH, prompt, then bash_*
+fish/dotfiles.fish  fish: a native port of the everyday aliases and functions
 vimrc               Vundle plugins, per-language indentation, Syntastic linters
 tmux.conf           small single-file tmux config
 tmuxprofile/        a few tmux session layouts
@@ -24,47 +28,104 @@ gitignore           global gitignore
 
 ```sh
 git clone https://github.com/defenestratexp/dotfiles.git ~/.dotfiles
-
-ln -sf ~/.dotfiles/bash/bashrc ~/.bashrc
-ln -sf ~/.dotfiles/vimrc ~/.vimrc
-ln -sf ~/.dotfiles/tmux.conf ~/.tmux.conf
-git config --global core.excludesfile ~/.dotfiles/gitignore
-
-git clone https://github.com/VundleVim/Vundle.vim.git ~/.vim/bundle/Vundle.vim
-vim +PluginInstall +qall
+cd ~/.dotfiles
+./install.sh --dry-run    # see what it would change
+./install.sh
 ```
 
-`bashrc` finds its modules by following its own symlink. If you keep them
-somewhere else, set `DOTFILES_BASH=/path/to/bash` first.
+Then open a new terminal. Read `install.sh` first if you like; it's plain sh
+and commented. It runs on Linux and macOS, and doesn't need bash (so it works
+on Alpine).
 
-### macOS / zsh
+**Which shell.** By default it sets up your login shell (the one a new
+terminal opens) and the shell you ran it from, if that's different. On macOS
+the login shell is read with `dscl`, elsewhere from `getent passwd`. Choose
+yourself with `--shell zsh` (repeatable, or `--shell bash,fish`), or
+`--all-shells` for every supported shell that's installed.
 
-zsh has been the default shell on macOS since Catalina, so on a Mac link
-`zshrc` instead of `bashrc`:
+| Shell | What it gets | Where |
+|---|---|---|
+| bash | everything | a block in `~/.bashrc`, and your login file (`~/.bash_profile` on macOS) loads `~/.bashrc` |
+| zsh | everything | a block in `${ZDOTDIR:-~}/.zshrc` |
+| fish (3.2+) | PATH, prompt, aliases, git/docker/kubectl helpers | a link in `~/.config/fish/conf.d/`; your `config.fish` is untouched |
+| ash, dash, ksh, mksh | everything except the bash/zsh-only parts (`k8s-exam`, rbenv, virtualenvwrapper, nvm) | `~/.shrc`, with `ENV=~/.shrc` set in `~/.profile` |
+
+csh/tcsh, nushell, xonsh and PowerShell aren't supported; the script says so
+and changes nothing for them.
+
+**How it changes your files.** Startup files get a marked block, and
+everything else in them stays put:
 
 ```sh
-git clone https://github.com/defenestratexp/dotfiles.git ~/.dotfiles
-
-ln -sf ~/.dotfiles/zsh/zshrc ~/.zshrc
-ln -sf ~/.dotfiles/vimrc ~/.vimrc
-ln -sf ~/.dotfiles/tmux.conf ~/.tmux.conf
-git config --global core.excludesfile ~/.dotfiles/gitignore
+# >>> dotfiles:bash (managed by /home/you/.dotfiles/install.sh) >>>
+export DOTFILES_BASH="/home/you/.dotfiles/bash"
+[ -f "$DOTFILES_BASH/bashrc" ] && . "$DOTFILES_BASH/bashrc"
+# <<< dotfiles:bash <<<
 ```
 
-There's only one copy of the aliases and functions. `zshrc` loads the
-same `bash/bash_*` modules, in sh emulation, so they behave as they do in bash
-while the prompt itself stays ordinary zsh. On top of that it sets up
-Homebrew (`brew shellenv`, Apple Silicon or Intel), a 50,000-line shared
-history, case-insensitive menu completion, and the same green/blue prompt.
-The functions that differ between Linux and macOS (`sysinfo`, `topmem`,
-`topcpu`, `health`, `clip`, `ports`, `randstr`) check which one they're on.
+It doesn't replace `~/.bashrc` with a symlink, because installers like
+rustup, conda and nvm append to that file, and through a symlink their lines
+would end up in this repo. `~/.vimrc`, `~/.tmux.conf` and the fish file are
+symlinks, since nothing else writes to them. Anything it would overwrite is
+copied to `<file>.pre-dotfiles` first. Running it again updates the blocks
+and links in place. If you installed the old way, with `~/.bashrc` linked to
+`bash/bashrc`, it swaps the link for a block.
 
-Machine-specific settings go in `~/.zshrc.local`, which is loaded last.
+**What's installed, and what isn't.** It checks for each language and tool
+the config knows about and prints what it found:
+
+```
+  Languages
+  ✓ python3           Python tooling
+  – go                not found: GOPATH and GOBIN on PATH is skipped (brew install go)
+  – node/nvm          not found: nvm and its completion is skipped (github.com/nvm-sh/nvm)
+  Tools
+  ✓ git               git shortcuts (gs, gl, gac...)
+  – kubectl           not found: k8s-exam is skipped
+```
+
+Nothing is installed for you. The modules check again each time a shell
+starts, so installing Go or kubectl later switches that part on without
+re-running the script. `./install.sh --check` prints just this report. It
+also skips vim, tmux or git setup when the program isn't there (and with
+`--no-vim`, `--no-vim-plugins`, `--no-tmux`, `--no-git`).
+
+**macOS specifics.**
+
+- PATH starts from `path_helper` (`/etc/paths`, `/etc/paths.d`), so
+  installers that register themselves there keep working, then Homebrew:
+  `/opt/homebrew` on Apple Silicon, `/usr/local` on Intel.
+- Terminal opens login shells, and bash login shells read `~/.bash_profile`
+  rather than `~/.bashrc`, so the installer makes sure that file loads
+  `~/.bashrc` (and `~/.profile`, which a new `~/.bash_profile` would hide).
+- The system bash is 3.2. It's flagged, with how to install a current one;
+  zsh is the easier choice on a Mac.
+- `/usr/bin/python3` without the Command Line Tools is only a stub that offers
+  to install them, so it counts as not installed.
+
+**Undo.** `./install.sh --uninstall` removes the blocks and links, restores
+any file a link replaced, and unsets git's excludes file if it points here.
+It leaves `~/.vim/bundle`, your `*.local` files and the `*.pre-dotfiles`
+backups.
+
+### By hand
+
+If you'd rather not run the script, source the entry point for your shell
+from its startup file, e.g. in `~/.zshrc`:
+
+```sh
+source ~/.dotfiles/zsh/zshrc
+```
+
+(`bash/bashrc` from `~/.bashrc`; `sh/shrc` via `ENV` for the sh family;
+link `fish/dotfiles.fish` into `~/.config/fish/conf.d/`.) The modules are
+found relative to the entry point, or set `DOTFILES_BASH=/path/to/bash`.
 
 ## Per-machine settings
 
-The last thing `bashrc` does is source `~/.bashrc.local` if it exists. That
-file isn't in the repo, so it's where account ids, registry names, work aliases
+The last thing each entry point does is load a local file if it exists:
+`~/.bashrc.local`, `~/.zshrc.local`, `~/.shrc.local` or
+`~/.config/fish/local.fish`. None of them is in the repo, so that's where account ids, registry names, work aliases
 and anything else specific to one machine go:
 
 ```bash
@@ -90,8 +151,9 @@ Because it's loaded last, it can override anything the modules define.
 
 ## Requirements
 
-- bash 4 or newer, or zsh 5. On macOS use the built-in zsh (`zsh/zshrc`), or
-  install a current bash from Homebrew; the system bash 3.2 is too old.
+- One of: bash 4+, zsh 5.1+, fish 3.2+, or a POSIX sh (ash, dash, ksh, mksh).
+  On macOS the built-in zsh is the easy choice; the system bash 3.2 works but
+  is old (`brew install bash` for a current one).
 - vim 8+ with Vundle, and a 256-color terminal for the color scheme.
 - Optional, used by individual functions: `jq`, `pwgen`, `xclip`/`xsel` or
   `pbcopy`, `openssl`, the `aws` CLI, `docker`, `direnv`, `rbenv`,

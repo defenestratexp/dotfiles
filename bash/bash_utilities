@@ -7,30 +7,29 @@
 
 ALACRITTY_BIN="$(command -v alacritty 2>/dev/null)"
 
+# Bash completion from a source checkout (set ALACRITTY_SRC) or the distro
+# package. (Not copied into ~/.bash_completion: bash-completion reads that
+# path as a file, so making it a directory broke completion.)
 if [ -n "$ALACRITTY_BIN" ] && [ -n "$BASH_VERSION" ]; then
-    mkdir -p "$HOME/.bash_completion"
-
-    # Try to use completions from a source checkout first (set ALACRITTY_SRC)
     ALACRITTY_SRC="${ALACRITTY_SRC:-$HOME/src/alacritty}"
-    if [ -f "$ALACRITTY_SRC/extra/completions/alacritty.bash" ]; then
-        cp "$ALACRITTY_SRC/extra/completions/alacritty.bash" "$HOME/.bash_completion/alacritty" 2>/dev/null
-        source "$HOME/.bash_completion/alacritty" 2>/dev/null
-    elif [ -f "/usr/share/bash-completion/completions/alacritty" ]; then
-        source "/usr/share/bash-completion/completions/alacritty" 2>/dev/null
-    fi
+    for _c in "$ALACRITTY_SRC/extra/completions/alacritty.bash" \
+              /usr/share/bash-completion/completions/alacritty; do
+        if [ -f "$_c" ]; then . "$_c" 2>/dev/null; break; fi
+    done
+    unset _c
 fi
+unset ALACRITTY_BIN
 
 ##############
 ### NEOVIM ###
 ##############
 
-if [ -d /opt/nvim-linux64 ]; then
-    export PATH="$PATH:/opt/nvim-linux64/bin"
-    alias vim='nvim'
-elif [ -d /opt/nvim-linux-x86_64 ]; then
-    export PATH="$PATH:/opt/nvim-linux-x86_64/bin"
-    alias vim='nvim'
-fi
+# The release tarball unpacked in /opt (Linux). Package-manager and Homebrew
+# installs are already on PATH.
+for _n in /opt/nvim-linux64 /opt/nvim-linux-x86_64 /opt/nvim-linux-arm64; do
+    if [ -d "$_n/bin" ]; then export PATH="$PATH:$_n/bin"; alias vim='nvim'; break; fi
+done
+unset _n
 
 ###########
 ### NVM ###

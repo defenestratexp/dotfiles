@@ -1,0 +1,36 @@
+# bash_k8s - Kubernetes helpers (bash and zsh only: the names have hyphens,
+# which POSIX sh does not allow in function names)
+# Sourced by bashrc and zshrc
+
+command -v kubectl >/dev/null 2>&1 || return 0
+
+#################
+### K8S EXAM ####
+#################
+# Opt-in exam shell for the CKA/CKAD. The exam terminal comes with
+# `alias k=kubectl` and completion; the rest are the usual speed-ups people
+# type in at the start. Off by default so day-to-day work keeps the full
+# commands. `k8s-exam` turns it on for this shell, `k8s-exam-off` undoes it.
+k8s-exam() {
+    alias k=kubectl
+    if command -v kubectl >/dev/null 2>&1; then
+        if [ -n "$ZSH_VERSION" ]; then
+            # Native zsh mode: these modules run in sh emulation, which
+            # kubectl's completion functions must not inherit.
+            emulate zsh -c 'eval "$(kubectl completion zsh)"; compdef k=kubectl' 
+        else
+            eval "$(kubectl completion bash)"
+            complete -o default -F __start_kubectl k
+        fi
+    fi
+    export do="--dry-run=client -o yaml"
+    export now="--force --grace-period=0"
+    export K8S_EXAM=1
+    echo "exam mode: k=kubectl, \$do='$do', \$now='$now'  (k8s-exam-off to undo)"
+}
+k8s-exam-off() {
+    unalias k 2>/dev/null
+    [ -n "$BASH_VERSION" ] && complete -r k 2>/dev/null
+    unset do now K8S_EXAM
+    echo "exam mode off"
+}
