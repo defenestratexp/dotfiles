@@ -44,8 +44,9 @@ gensha() {
         if command -v mkpasswd >/dev/null 2>&1; then
             mkpasswd -m sha-512
         elif command -v openssl >/dev/null 2>&1; then
-            read -sp "Password: " rawpass
-            echo
+            printf 'Password: ' >&2
+            stty -echo; read -r rawpass; stty echo
+            echo >&2
             openssl passwd -6 "$rawpass"
         else
             log_error "Neither mkpasswd nor openssl available"
@@ -69,7 +70,8 @@ gensha() {
 # Generate a random string (alphanumeric)
 randstr() {
     local length="${1:-32}"
-    cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w "$length" | head -n 1
+    # LC_ALL=C: macOS tr rejects the random bytes as an illegal byte sequence
+    LC_ALL=C tr -dc 'a-zA-Z0-9' </dev/urandom | fold -w "$length" | head -n 1
 }
 
 # Generate a UUID
@@ -101,7 +103,7 @@ b64dec() {
         echo "Usage: b64dec <base64_string>"
         return 1
     fi
-    echo "$input" | base64 -d
+    echo "$input" | base64 --decode   # -d is -D on older macOS; --decode works everywhere
     echo
 }
 

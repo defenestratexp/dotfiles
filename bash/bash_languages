@@ -18,7 +18,7 @@ if [ ! -f "$HOME/.gemrc" ]; then
 fi
 
 if command -v rbenv >/dev/null 2>&1; then
-    eval "$(rbenv init -)"
+    eval "$(rbenv init - "${ZSH_VERSION:+zsh}")"
 fi
 
 #########################
@@ -28,23 +28,25 @@ fi
 if [ -d "$HOME/.virtualenvs" ]; then
     export WORKON_HOME="$HOME/.virtualenvs"
     export PROJECT_HOME="${PROJECT_HOME:-$HOME/projects}"
-    export PATH="/usr/local/bin:$PATH"
-    export VIRTUALENVWRAPPER_PYTHON=/usr/bin/python3
-    export VIRTUALENVWRAPPER_VIRTUALENV=/usr/local/bin/virtualenv
-
-    if [ -f /usr/local/bin/virtualenvwrapper.sh ]; then
-        source /usr/local/bin/virtualenvwrapper.sh 2>/dev/null
+    # Wherever pip put it: /usr/local/bin on Linux, Homebrew's prefix on macOS
+    _vew="$(command -v virtualenvwrapper.sh 2>/dev/null)"
+    if [ -n "$_vew" ]; then
+        export VIRTUALENVWRAPPER_PYTHON="${VIRTUALENVWRAPPER_PYTHON:-$(command -v python3)}"
+        source "$_vew" 2>/dev/null
     fi
+    unset _vew
 fi
 
 ##########
 ### GO ###
 ##########
 
-if [ -d "/usr/local/go" ]; then
+# /usr/local/go is the go.dev tarball; Homebrew's go is already on PATH
+if [ -d "/usr/local/go" ] || command -v go >/dev/null 2>&1; then
     export GOPATH="${GOPATH:-$HOME/go}"
-    export PATH="$PATH:$GOPATH/bin"
-    export PATH="$PATH:/usr/local/go/bin"
+    export GOBIN="$GOPATH/bin"
+    [ -d "/usr/local/go/bin" ] && export PATH="$PATH:/usr/local/go/bin"
+    export PATH="$PATH:$GOBIN"
 fi
 
 ############
@@ -56,12 +58,5 @@ if [ -d "$HOME/.cargo" ]; then
     source "$HOME/.cargo/env" 2>/dev/null
 fi
 
-############
-### LVIM ###
-############
-
-if [ ! -d "$HOME/.local/bin" ]; then
-    mkdir -p "$HOME/.local/bin"
-fi
-
-export PATH="$PATH:$HOME/.local/bin"
+# ~/.local/bin is put on PATH (ahead of /usr/local/bin) by bashrc/zshrc.
+# Appending it again here only added a duplicate entry at lower precedence.

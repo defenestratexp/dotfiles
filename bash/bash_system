@@ -1,9 +1,10 @@
 # bash_system - System inspection and management functions
 # Sourced by bashrc
 
-# Top 10 most-used commands from history
+# Top 10 most-used commands from history (zsh's `history` shows only the
+# last few entries, so ask it for the whole list)
 comstat() {
-    history | awk '{CMD[$2]++;count++;}END { for (a in CMD)print CMD[a] " " CMD[a]/count*100 "% " a;}' \
+    { if [ -n "$ZSH_VERSION" ]; then fc -l 1 2>/dev/null; else history; fi; } | awk '{CMD[$2]++;count++;}END { for (a in CMD)print CMD[a] " " CMD[a]/count*100 "% " a;}' \
         | grep -v "./" | column -c3 -s " " -t | sort -nr | nl | head -n10
 }
 
@@ -99,8 +100,7 @@ kp() {
     echo "Found processes:"
     ps -p $(echo $pids | tr '\n' ',') -o pid,comm,args 2>/dev/null || ps aux | grep "$process" | grep -v grep
 
-    read -p "Kill these processes? [y/N] " confirm
-    if [[ "$confirm" =~ ^[Yy]$ ]]; then
+    if confirm "Kill these processes?"; then
         echo "$pids" | xargs kill -9 2>/dev/null
         log_success "Processes killed"
     else
@@ -162,14 +162,20 @@ ports() {
 topmem() {
     local count="${1:-10}"
     log_header "Top $count Processes by Memory"
-    ps aux --sort=-%mem | head -n $((count + 1))
+    case "$(uname -s)" in
+        Darwin*) ps aux -m | head -n $((count + 1)) ;;   # BSD ps: -m sorts by memory
+        *)       ps aux --sort=-%mem | head -n $((count + 1)) ;;
+    esac
 }
 
 # Show top processes by CPU
 topcpu() {
     local count="${1:-10}"
     log_header "Top $count Processes by CPU"
-    ps aux --sort=-%cpu | head -n $((count + 1))
+    case "$(uname -s)" in
+        Darwin*) ps aux -r | head -n $((count + 1)) ;;   # BSD ps: -r sorts by CPU
+        *)       ps aux --sort=-%cpu | head -n $((count + 1)) ;;
+    esac
 }
 
 # Quick system health check
@@ -188,6 +194,8 @@ health() {
     printf "${COLOR_CYAN}Memory:${COLOR_NC} "
     if command -v free >/dev/null 2>&1; then
         free -h | awk '/Mem:/ {printf "%s used / %s total\n", $3, $2}'
+    elif command -v memory_pressure >/dev/null 2>&1; then
+        memory_pressure | awk -F': ' '/free percentage/ {print $2 " free"}'
     fi
 
     # Disk

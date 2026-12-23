@@ -14,7 +14,7 @@ fi
 #   setdocker user@host        -> DOCKER_HOST=ssh://user@host
 #   setdocker ssh://user@host  -> used as-is (any DOCKER_HOST URL works)
 #   setdocker | setdocker local -> unset DOCKER_HOST
-# Keep shortcuts for your own hosts in ~/.bashrc.local, e.g.
+# Keep shortcuts for your own hosts in ~/.bashrc.local (or ~/.zshrc.local), e.g.
 #   alias dlab='setdocker deploy@docker-host.example.internal'
 setdocker() {
     local destination="$1"
@@ -67,8 +67,7 @@ drmall() {
         return 0
     fi
     log_warn "This will remove ALL containers (including running ones)"
-    read -p "Continue? [y/N] " confirm
-    if [[ "$confirm" =~ ^[Yy]$ ]]; then
+    if confirm "Continue?"; then
         docker rm -f $containers
         log_success "All containers removed"
     else
@@ -79,8 +78,7 @@ drmall() {
 # Full Docker prune (containers, images, volumes, networks)
 dprune() {
     log_warn "This will remove all unused Docker resources"
-    read -p "Continue? [y/N] " confirm
-    if [[ "$confirm" =~ ^[Yy]$ ]]; then
+    if confirm "Continue?"; then
         docker system prune -af --volumes
         log_success "Docker system pruned"
     else

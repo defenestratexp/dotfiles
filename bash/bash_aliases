@@ -12,7 +12,11 @@ alias psg="ps a | grep -v grep | grep -i -e VSZ -e"
 alias lg="ls -l | grep -v grep | grep -i -e VSZ -e"
 
 # Search history
-alias hg="history | grep"
+if [ -n "$ZSH_VERSION" ]; then
+    alias hg="history 1 | grep"
+else
+    alias hg="history | grep"
+fi
 
 # df with human readable sizes
 alias df="df -h"
@@ -59,20 +63,25 @@ alias pingg="ping -c 3 google.com"
 alias gimmeapass='pwgen -sy 16 1'
 
 # Generate a SHA-512 hash via Docker (cross-platform)
-alias gimmeahash='function _gimmeahash() {
+gimmeahash() {
   if [ -z "$1" ]; then
     echo "Usage: gimmeahash <password>"
     return 1
   fi
-  docker run --rm alpine sh -c "apk add --no-cache openssl > /dev/null && openssl passwd -6 \"$1\""
-}; _gimmeahash'
+  # Password goes in as an env var, not spliced into the command string
+  docker run --rm -e PW="$1" alpine sh -c 'apk add --no-cache openssl > /dev/null && openssl passwd -6 "$PW"'
+}
 
 ############
 ### MISC ###
 ############
 
-# Reload bashrc
-alias reload="source ~/.bashrc"
+# Reload the shell config
+if [ -n "$ZSH_VERSION" ]; then
+    alias reload="source ~/.zshrc"
+else
+    alias reload="source ~/.bashrc"
+fi
 
 # Show PATH entries one per line
 alias path='echo $PATH | tr ":" "\n"'

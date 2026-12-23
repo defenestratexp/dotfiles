@@ -8,6 +8,7 @@
 ### CORE PATH ###
 #################
 
+# Deliberately absolute: a reset, so re-sourcing bashrc cannot grow PATH.
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin:$HOME/bin
 
 # Add Homebrew to PATH (macOS)
@@ -15,9 +16,10 @@ if [ -d "/opt/homebrew/bin" ]; then
     export PATH="/opt/homebrew/bin:$PATH"
 fi
 
-# Add ~/.local/bin to PATH
+# Add ~/.local/bin to PATH, ahead of /usr/local/bin: user-installed tools
+# should win over any system copy.
 if [ -d "$HOME/.local/bin" ]; then
-export PATH="$HOME/.local/bin:$PATH"
+    export PATH="$HOME/.local/bin:$PATH"
 fi
 
 ##############

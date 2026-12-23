@@ -59,6 +59,15 @@ log_debug() {
     fi
 }
 
+# Ask a yes/no question; succeeds only on y/Y. Works in bash and zsh
+# (their `read -p` flags mean different things).
+confirm() {
+    local reply
+    printf '%s [y/N] ' "$*" >&2
+    read -r reply
+    case "$reply" in [Yy]|[Yy][Ee][Ss]) return 0 ;; *) return 1 ;; esac
+}
+
 # Print a header/separator
 log_header() {
     echo -e "${COLOR_BOLD_BLUE}=== $* ===${COLOR_NC}"

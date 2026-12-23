@@ -1,0 +1,108 @@
+# zshrc - zsh entry point (macOS's default shell; works on Linux too)
+#
+# zsh loads the same modules as bash (../bash/bash_*), so there is one copy of
+# every alias and function. They're sourced in sh emulation: the functions
+# they define keep sh rules (word splitting, no globbing surprises) whenever
+# they run, while everything typed at the prompt stays plain zsh.
+
+# Interactive shells only
+[[ -o interactive ]] || return
+
+#################
+### CORE PATH ###
+#################
+
+# Homebrew first (Apple Silicon, then Intel). shellenv also sets MANPATH etc.
+if [[ -x /opt/homebrew/bin/brew ]]; then
+    eval "$(/opt/homebrew/bin/brew shellenv)"
+elif [[ -x /usr/local/bin/brew ]]; then
+    eval "$(/usr/local/bin/brew shellenv)"
+fi
+
+# path is tied to PATH; -U drops duplicates, so re-sourcing doesn't grow it
+typeset -U path
+[[ -d "$HOME/bin" ]] && path+=("$HOME/bin")
+# User-installed tools win over system and Homebrew copies
+[[ -d "$HOME/.local/bin" ]] && path=("$HOME/.local/bin" $path)
+
+###############
+### HISTORY ###
+###############
+
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=50000
+SAVEHIST=50000
+setopt EXTENDED_HISTORY      # timestamps in the history file
+setopt SHARE_HISTORY         # every open shell sees new commands
+setopt HIST_IGNORE_DUPS      # don't record a command twice in a row
+setopt HIST_IGNORE_SPACE     # a leading space keeps a command out of history
+setopt HIST_VERIFY           # !! expands into the line instead of running
+
+###############
+### OPTIONS ###
+###############
+
+setopt AUTO_CD               # type a directory name to cd into it
+setopt INTERACTIVE_COMMENTS  # allow # comments at the prompt
+setopt NO_BEEP
+bindkey -e                   # emacs keys (C-a, C-e, C-r), same as bash
+
+##############
+### PROMPT ###
+##############
+
+# Same look as the bash prompt: green user@host, blue DIR, white command
+PROMPT='%F{green}[%n@%m] %F{blue}DIR: %1~%f $: '
+
+###################
+### COMPLETIONS ###
+###################
+
+# Homebrew installs zsh completions here; add before compinit
+if [[ -n "$HOMEBREW_PREFIX" && -d "$HOMEBREW_PREFIX/share/zsh/site-functions" ]]; then
+    fpath=("$HOMEBREW_PREFIX/share/zsh/site-functions" $fpath)
+fi
+autoload -Uz compinit && compinit -i
+autoload -Uz bashcompinit && bashcompinit   # lets bash-style `complete` work
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'   # case-insensitive
+zstyle ':completion:*' menu select
+
+###########################
+### SOURCE CONFIG FILES ###
+###########################
+
+# Location of the shared modules: ../bash next to the real zshrc (so a
+# ~/.zshrc symlink into a clone works). Override by exporting DOTFILES_BASH.
+if [[ -z "$DOTFILES_BASH" ]]; then
+    DOTFILES_BASH="${${(%):-%x}:A:h:h}/bash"
+fi
+
+for _mod in colors aliases functions system security docker git languages utilities pipeline; do
+    [[ -f "$DOTFILES_BASH/bash_$_mod" ]] && emulate sh -c "source '$DOTFILES_BASH/bash_$_mod'"
+done
+unset _mod
+
+#####################
+### LOCAL CONFIGS ###
+#####################
+
+# Keychain (SSH agent), same file bash uses
+[[ -f "$HOME/.mykeychain" ]] && source "$HOME/.mykeychain"
+
+# Terraform
+if (( $+commands[terraform] )); then
+    complete -o nospace -C "$commands[terraform]" terraform
+fi
+
+# Direnv
+if (( $+commands[direnv] )); then
+    eval "$(direnv hook zsh)"
+fi
+
+#####################
+### MACHINE-LOCAL ###
+#####################
+
+# Private or host-specific settings go in ~/.zshrc.local, never in the repo.
+# Sourced last so it can override anything above.
+[[ -f "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"

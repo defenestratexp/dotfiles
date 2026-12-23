@@ -175,8 +175,7 @@ gremote() {
 greset() {
     local branch=$(git rev-parse --abbrev-ref HEAD)
     log_warn "This will reset to origin/$branch and lose local changes!"
-    read -p "Continue? [y/N] " confirm
-    if [[ "$confirm" =~ ^[Yy]$ ]]; then
+    if confirm "Continue?"; then
         git fetch origin
         git reset --hard "origin/$branch"
         log_success "Reset to origin/$branch"

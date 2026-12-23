@@ -7,7 +7,7 @@
 
 ALACRITTY_BIN="$(command -v alacritty 2>/dev/null)"
 
-if [ -n "$ALACRITTY_BIN" ]; then
+if [ -n "$ALACRITTY_BIN" ] && [ -n "$BASH_VERSION" ]; then
     mkdir -p "$HOME/.bash_completion"
 
     # Try to use completions from a source checkout first (set ALACRITTY_SRC)
@@ -39,5 +39,5 @@ fi
 if [ -d "$HOME/.nvm" ]; then
     export NVM_DIR="$HOME/.nvm"
     [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-    [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+    [ -n "$BASH_VERSION" ] && [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
 fi
