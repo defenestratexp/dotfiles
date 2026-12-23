@@ -136,6 +136,10 @@ alias dlab='setdocker deploy@docker-host.example.internal'
 
 Because it's loaded last, it can override anything the modules define.
 
+If you keep a private fork of this repo, put settings every one of your
+machines should share in `bash/bash_site` instead. `bashrc` and `zshrc` load it
+after the other modules when it exists (this repo doesn't have one).
+
 ## A few things I use daily
 
 - `conn host` is plain ssh that renames the tmux window to the host first.

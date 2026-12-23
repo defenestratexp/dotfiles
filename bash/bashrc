@@ -63,7 +63,9 @@ if [ -z "$DOTFILES_BASH" ]; then
 fi
 
 # Colors first so the other modules can log. Missing files are skipped.
-for _mod in colors aliases functions system security docker git k8s languages utilities pipeline; do
+# bash_site isn't in this repo: it's for a private fork's own additions
+# (host shortcuts, work settings) and loads last so it can override.
+for _mod in colors aliases functions system security docker git k8s languages utilities pipeline site; do
     [ -f "$DOTFILES_BASH/bash_$_mod" ] && . "$DOTFILES_BASH/bash_$_mod"
 done
 unset _mod
